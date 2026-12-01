@@ -138,7 +138,7 @@ class EnergyStore {
         cloudEnergyCountedByDay[record.date] = value;
         cloudCumulativeEnergyWh += value;
       } else if (value > counted) {
-        cloudCumulativeEnergyCountedByDay[record.date] = value;
+        cloudEnergyCountedByDay[record.date] = value;
         cloudCumulativeEnergyWh += value - counted;
       }
     }
