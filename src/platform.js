@@ -178,15 +178,18 @@ class TapoEnergyMonitorPlatform {
 
     const matter = this.api && this.api.matter;
     if (!matter || typeof matter.registerPlatformAccessories !== 'function') {
-      this.log.warn('Cloud Matter meter not registered: Matter is not enabled for this Homebridge bridge. Cloud history will continue without a Matter endpoint.');
+      this.log.warn('Cloud Matter sensor not registered: Matter is not enabled for this Homebridge bridge. Cloud history will continue without a Matter endpoint.');
       return;
     }
 
     try {
-      const accessory = createCloudEnergyMeterAccessory(this.api, this.config.cloudMatterMeterName || 'Tapo Energy — Облако (тест)');
+      // This accessory aggregates several plugs; it is a generic ElectricalSensor,
+      // not a physical circuit/whole-home ElectricalMeter. A new UUID ensures
+      // HomeKit does not retain the old device type from its cache.
+      const accessory = createCloudEnergySensorAccessory(this.api, this.config.cloudMatterMeterName || 'Tapo Energy — Облако');
       if (!accessory) {
         this.cloudMatterRegistrationRetryAt = Number.MAX_SAFE_INTEGER;
-        this.log.warn('Cloud Matter meter not registered. Homebridge 2.5.0 or later with Electrical Meter support is required.');
+        this.log.warn('Cloud Matter sensor not registered. Homebridge 2.5.0 or later with Electrical Sensor support is required.');
         return;
       }
 
@@ -199,21 +202,20 @@ class TapoEnergyMonitorPlatform {
       if (restored === undefined) {
         throw new Error('Homebridge accepted the registration request but the Matter energy endpoint/cluster is not available.');
       }
-      this.log.info('[MATTER CLOUD REGISTERED] %s | %s', accessory.UUID, accessory.displayName);
-      // Keep the comparison endpoint opt-in so normal installations never get a duplicate meter/sensor.
-      if (this.config.enableMatterSensorTest === true) {
-        await this.registerCloudMatterSensorTest();
-      }
+      this.log.info('[MATTER CLOUD SENSOR REGISTERED] %s | %s', accessory.UUID, accessory.displayName);
 
-      // Do not remove the old simulation meter until the cloud endpoint is safely registered.
+      // Remove the previous beta ElectricalMeter only after the replacement
+      // sensor has registered and its energy cluster is readable.
       if (typeof matter.unregisterPlatformAccessories === 'function') {
+        const previousCloudMeter = createCloudEnergyMeterAccessory(this.api, this.config.cloudMatterMeterName || 'Tapo Energy — Облако (тест)');
         const previousEstimated = createEstimatedMeterAccessory(this.api, this.config.matterMeterName || 'Tapo Energy — Расчётная');
-        if (previousEstimated) {
+        for (const previous of [previousCloudMeter, previousEstimated]) {
+          if (!previous || previous.UUID === accessory.UUID) continue;
           try {
-            await matter.unregisterPlatformAccessories(PLUGIN_IDENTIFIER, PLATFORM_NAME, [previousEstimated]);
-            this.log.info('Removed the previous estimated Matter meter from cloud mode.');
+            await matter.unregisterPlatformAccessories(PLUGIN_IDENTIFIER, PLATFORM_NAME, [previous]);
+            this.log.info('Removed previous Matter accessory %s after cloud sensor registration.', previous.UUID);
           } catch (error) {
-            this.log.warn('Could not remove the previous estimated Matter meter: %s', error.message);
+            this.log.warn('Could not remove previous Matter accessory %s: %s', previous.UUID, error.message);
           }
         }
       }
