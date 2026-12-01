@@ -381,7 +381,7 @@ test('publishes the same cloud energy reading to the ElectricalSensor test endpo
         active: true,
         energyWh: 123.45,
         timeZone: 'UTC',
-        energyByMonth: { '2027-01': 45.67 }
+        energyByMonth: { [new Date().toISOString().slice(0, 7)]: 45.67 }
       }
     }
   };
