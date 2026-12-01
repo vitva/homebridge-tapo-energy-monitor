@@ -292,7 +292,7 @@ jobs:
             let readings = [];
             while (Date.now() < deadline) {
               readings = [];
-              for (const endpoint of [peer, ...peer.parts.values()]) {
+              for (const endpoint of [...peer.endpoints]) {
                 try {
                   const state = endpoint.stateOf(ElectricalEnergyMeasurementClient);
                   const cumulative = Number(state?.cumulativeEnergyImported?.energy);
