@@ -164,8 +164,9 @@ async function updateCloudEnergyMeter(api, uuid, summary, _previousReading = nul
 
   const devices = Object.values((summary && summary.devices) || {});
   const cloudDevices = devices.filter(device => device && device.source === 'tapo_cloud' &&
-    device.active !== false && Number.isFinite(device.energyWh) && device.energyWh >= 0);
-  const cumulativeEnergyWh = cloudDevices.reduce((total, device) => total + device.energyWh, 0);
+    device.active !== false && Number.isFinite(device.cloudCumulativeEnergyWh) &&
+    device.cloudCumulativeEnergyWh >= 0);
+  const cumulativeEnergyWh = cloudDevices.reduce((total, device) => total + device.cloudCumulativeEnergyWh, 0);
 
   const timestamp = Math.floor(nowMs / 1000);
   if (timestamp < MIN_MATTER_EPOCH_SECONDS) {
