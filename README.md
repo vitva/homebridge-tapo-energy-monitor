@@ -2,13 +2,13 @@
 
 Homebridge 2 plugin for importing Tapo energy history through the TP-Link cloud. The Homebridge host does not need to share a local network with the plugs.
 
-## Beta 0.2.0-beta.28
+## Beta 0.2.0-beta.29
 
-- Added a separate Matter `ElectricalSensor` comparison endpoint alongside the existing `ElectricalMeter`; both receive the same verified Tapo Cloud energy values under distinct stable UUIDs.
-- Added independent ElectricalSensor Matter state readback diagnostics so CI and runtime logs distinguish successful update dispatch from a confirmed endpoint state.
-- Replaced the rolling monthly-history sum previously used for Matter cumulative energy with a persistent cloud counter. Existing installations seed it from retained verified daily records; each date is counted once, positive corrections advance it, and history expiry or downward corrections never roll it back.
-- Monthly aggregates remain authoritative for monthly/yearly reporting and the Matter periodic value; they are not added to the cumulative counter.
-- This is a presentation experiment, not a final device-type decision; compare both endpoints in Apple Home before removing either test path.
+- Verified the production Matter energy path on Homebridge 2.5.1 and added an independent Matter Controller test that commissions the bridge and reads cumulative and periodic energy from both test endpoints.
+- Made the experimental `ElectricalSensor` comparison endpoint opt-in (`enableMatterSensorTest`, default `false`); normal installations publish only the configured production meter.
+- Added a persistent monotonic cloud cumulative-energy counter independent of the rolling history window. Verified dates are counted once, positive corrections add only the difference, and archival/history expiry does not reduce the counter.
+- Updated the Homebridge dashboard to show the cumulative cloud total across active and archived P110M plugs, and added a runtime UI rendering regression test.
+- Kept unknown live power unavailable; no synthetic wattage is generated. Apple Home's final presentation still requires on-device validation.
 
 ## Beta 0.2.0-beta.27
 
