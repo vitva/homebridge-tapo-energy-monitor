@@ -45,7 +45,7 @@ class EnergyStore {
           // already retained on disk.
           if (!Number.isFinite(device.cloudCumulativeEnergyWh)) {
             const daily = Object.entries(device.energyByDay)
-              .filter(([date, value]) => /^\\d{4}-\\d{2}-\\d{2}$/.test(date) && Number.isFinite(value) && value >= 0);
+              .filter(([date, value]) => /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(value) && value >= 0);
             device.cloudCumulativeEnergyWh = daily.reduce((sum, [, value]) => sum + value, 0);
             device.cloudEnergyCountedByDay = Object.fromEntries(daily);
           } else {
@@ -126,7 +126,7 @@ class EnergyStore {
     let cloudCumulativeEnergyWh = Number.isFinite(previous.cloudCumulativeEnergyWh)
       ? previous.cloudCumulativeEnergyWh
       : Object.entries(previous.energyByDay || {}).reduce((sum, [date, value]) =>
-        /^\\d{4}-\\d{2}-\\d{2}$/.test(date) && Number.isFinite(value) && value >= 0 ? sum + value : sum, 0);
+        /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(value) && value >= 0 ? sum + value : sum, 0);
     // Daily history is a rolling window, not a lifetime total. Count each
     // verified date once; only positive corrections can advance the virtual
     // counter, so cloud corrections/retention never make Matter energy go back.
@@ -193,7 +193,7 @@ class EnergyStore {
       cloudCumulativeEnergyWh: Number.isFinite(previous.cloudCumulativeEnergyWh)
         ? previous.cloudCumulativeEnergyWh
         : Object.entries(previous.energyByDay || {}).reduce((sum, [date, value]) =>
-          /^\\d{4}-\\d{2}-\\d{2}$/.test(date) && Number.isFinite(value) && value >= 0 ? sum + value : sum, 0),
+          /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(value) && value >= 0 ? sum + value : sum, 0),
       cloudEnergyCountedByDay: previous.cloudEnergyCountedByDay || { ...(previous.energyByDay || {}) }
     };
     this.rebuildCloudTotals();
