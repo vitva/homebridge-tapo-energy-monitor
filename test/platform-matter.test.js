@@ -142,7 +142,7 @@ test('registers a separate real cloud energy meter for cloud mode', async () => 
   const unregistered = [];
   const matter = {
     uuid: { generate: value => 'uuid:' + value },
-    deviceTypes: { ElectricalMeter: 'ElectricalMeterType' },
+    deviceTypes: { ElectricalMeter: 'ElectricalMeterType', ElectricalSensor: 'ElectricalSensorType' },
     clusterNames: { ElectricalEnergyMeasurement: 'electricalEnergyMeasurement' },
     getAccessoryState: async () => ({ cumulativeEnergyImported: { energy: 0, endTimestamp: 1800000000 } }),
     unregisterPlatformAccessories: async (...args) => unregistered.push(args),
@@ -168,6 +168,26 @@ test('registers a separate real cloud energy meter for cloud mode', async () => 
   assert.equal(platform.matterMeterUuid, null);
 });
 
+
+
+test('registers the ElectricalSensor comparison endpoint only when explicitly enabled', async () => {
+  const registered = [];
+  const matter = {
+    uuid: { generate: value => 'uuid:' + value },
+    deviceTypes: { ElectricalMeter: 'ElectricalMeterType', ElectricalSensor: 'ElectricalSensorType' },
+    clusterNames: { ElectricalEnergyMeasurement: 'electricalEnergyMeasurement' },
+    getAccessoryState: async () => ({ cumulativeEnergyImported: { energy: 0, endTimestamp: 1800000000 } }),
+    registerPlatformAccessories: async (...args) => registered.push(args)
+  };
+  const { platform } = makePlatform({ enableMatterSensorTest: true }, matter);
+
+  await platform.registerCloudMatterMeter();
+
+  assert.equal(registered.length, 2);
+  assert.equal(registered[0][2][0].deviceType, 'ElectricalMeterType');
+  assert.equal(registered[1][2][0].deviceType, 'ElectricalSensorType');
+  assert.equal(platform.cloudMatterSensorTestUuid, 'uuid:tapo-energy-cloud-sensor-test');
+});
 
 test('does not remove the estimated meter when Matter registration resolves but endpoint state is missing', async () => {
   const unregistered = [];
