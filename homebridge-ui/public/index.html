@@ -106,6 +106,7 @@
       const devices = Object.values(data.devices || {});
       const activeDevices = devices.filter(device => device.active !== false);
       const cloudDevices = activeDevices.filter(device => device.source === 'tapo_cloud');
+      const allCloudDevices = devices.filter(device => device.source === 'tapo_cloud');
       const cloudHistory = cloudDevices.length > 0;
       const primaryCloudDevice = cloudDevices.find(device => device.latestDate);
       const todayKey = primaryCloudDevice ? primaryCloudDevice.latestDate : localDay();
@@ -144,8 +145,8 @@
       byId('month').textContent = Number.isFinite(monthWh) ? number(monthWh / 1000, 3) + ' kWh' : '—';
       byId('year').textContent = Number.isFinite(yearWh) ? number(yearWh / 1000, 3) + ' kWh' : '—';
       byId('count').textContent = activeDevices.length + ' active';
-      const cumulativeWh = cloudDevices.length
-        ? cloudDevices.reduce((sum, device) => sum + (Number.isFinite(device.cloudCumulativeEnergyWh) ? device.cloudCumulativeEnergyWh : 0), 0)
+      const cumulativeWh = allCloudDevices.length
+        ? allCloudDevices.reduce((sum, device) => sum + (Number.isFinite(device.cloudCumulativeEnergyWh) ? device.cloudCumulativeEnergyWh : 0), 0)
         : activeDevices.reduce((sum, device) => sum + (Number.isFinite(device.energyWh) ? device.energyWh : 0), 0);
       byId('cumulative').textContent = number(cumulativeWh / 1000, 3) + ' kWh';
 
