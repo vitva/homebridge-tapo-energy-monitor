@@ -78,8 +78,8 @@ test('publishes only real cloud imported Wh as Matter mWh and excludes estimates
   const { api, updates } = mockApi();
   const result = await updateCloudEnergyMeter(api, 'cloud-meter-uuid', {
     devices: {
-      cloudA: { source: 'tapo_cloud', energyWh: 604.574 },
-      cloudB: { source: 'tapo_cloud', energyWh: 125.426 },
+      cloudA: { source: 'tapo_cloud', energyWh: 9999, cloudCumulativeEnergyWh: 604.574 },
+      cloudB: { source: 'tapo_cloud', energyWh: 8888, cloudCumulativeEnergyWh: 125.426 },
       simulated: { source: 'simulation', energyWh: 99999 },
       malformed: { source: 'tapo_cloud', energyWh: NaN }
     }
