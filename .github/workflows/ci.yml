@@ -145,7 +145,7 @@ jobs:
             api.registerPlatform('homebridge-tapo-energy-matter-ci', 'TapoMatterCloudFixture',
               class MatterCloudFixturePlatform extends TapoEnergyMonitorPlatform {
                 constructor(log, config, platformApi) {
-                  super(log, { ...config, enableMatterMeter: true }, platformApi);
+                  super(log, { ...config, enableMatterMeter: true, enableMatterSensorTest: true }, platformApi);
                   platformApi.on('didFinishLaunching', () => {
                     this.runMatterCloudFixture().then(() => {
                       log.info('[MATTER CLOUD CI] ready for independent Matter controller test');
