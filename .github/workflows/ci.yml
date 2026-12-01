@@ -259,7 +259,8 @@ jobs:
           export MATTER_PAIRING_CODE="$PAIRING_CODE"
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
-          import { ServerNode, ControllerBehavior, ManualPairingCodeCodec } from '@matter/main';
+          import { ServerNode, ControllerBehavior } from '@matter/main';
+          import { ManualPairingCodeCodec } from '@matter/main/types';
           import { FabricAuthority } from '@matter/protocol';
           import { ElectricalEnergyMeasurementClient } from '@matter/main/behaviors/electrical-energy-measurement';
 
