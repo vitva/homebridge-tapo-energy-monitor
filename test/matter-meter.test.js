@@ -105,7 +105,7 @@ test('publishes only real cloud imported Wh as Matter mWh and excludes estimates
 test('uses Unix epoch seconds required by the Matter.js epoch-s validator', async () => {
   const { api, updates } = mockApi();
   const result = await updateCloudEnergyMeter(api, 'cloud-meter-uuid', {
-    devices: { cloudA: { source: 'tapo_cloud', energyWh: 1 } }
+    devices: { cloudA: { source: 'tapo_cloud', energyWh: 1, cloudCumulativeEnergyWh: 1 } }
   }, null, 1_800_000_000_000);
 
   assert.equal(result.timestamp, 1800000000);
@@ -131,11 +131,11 @@ test('publishes the verified current-month cloud bucket as periodic imported ene
   const result = await updateCloudEnergyMeter(api, 'cloud-meter-uuid', {
     devices: {
       cloudA: {
-        source: 'tapo_cloud', active: true, energyWh: 735.25, timeZone: 'UTC',
+        source: 'tapo_cloud', active: true, energyWh: 735.25, cloudCumulativeEnergyWh: 735.25, timeZone: 'UTC',
         energyByMonth: { '2027-01': 5.25 }
       },
       cloudB: {
-        source: 'tapo_cloud', active: true, energyWh: 100, timeZone: 'UTC',
+        source: 'tapo_cloud', active: true, energyWh: 100, cloudCumulativeEnergyWh: 100, timeZone: 'UTC',
         energyByMonth: { '2027-01': 2.75 }
       }
     }
