@@ -51,7 +51,7 @@ jobs:
           test -n "$PACKAGE"
           cd "$RUNNER_TEMP/homebridge"
           npm init -y >/dev/null
-          npm install --ignore-scripts "$PACKAGE" homebridge@2.5.0
+          npm install --ignore-scripts "$PACKAGE" homebridge@2.5.1
           mkdir -p "$RUNNER_TEMP/homebridge-data"
           cat > "$RUNNER_TEMP/homebridge-data/config.json" <<'JSON'
           {
@@ -125,7 +125,7 @@ jobs:
           grep -q "\[MATTER SIMULATION\]" "$RUNNER_TEMP/homebridge-matter-runtime.log"
 
           # Exercise the production cloud-meter registration/update/readback path
-          # against the real Homebridge 2.5.0 Matter API, including restart recovery.
+          # against the real Homebridge 2.5.1 Matter API, including restart recovery.
           mkdir -p "$RUNNER_TEMP/homebridge-matter-fixture/homebridge-tapo-energy-matter-ci"
           cat > "$RUNNER_TEMP/homebridge-matter-fixture/homebridge-tapo-energy-matter-ci/package.json" <<'JSON'
           {
