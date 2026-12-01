@@ -102,6 +102,44 @@ test('publishes only real cloud imported Wh as Matter mWh and excludes estimates
 });
 
 
+test('keeps cumulative Matter energy when a cloud plug is archived but excludes it from current-month usage', async () => {
+  const { api, updates } = mockApi();
+  const result = await updateCloudEnergyMeter(api, 'cloud-meter-uuid', {
+    devices: {
+      active: {
+        source: 'tapo_cloud', active: true, cloudCumulativeEnergyWh: 125,
+        energyByMonth: { '2027-01': 25 }, timeZone: 'UTC'
+      },
+      archived: {
+        source: 'tapo_cloud', active: false, cloudCumulativeEnergyWh: 875,
+        energyByMonth: { '2027-01': 900 }, timeZone: 'UTC'
+      }
+    }
+  }, null, Date.UTC(2027, 0, 15));
+
+  assert.equal(result.cumulativeEnergyWh, 1000);
+  assert.equal(result.periodicEnergyWh, 25);
+  assert.equal(updates[0][2].cumulativeEnergyImported.energy, 1000000);
+  assert.equal(updates[0][2].periodicEnergyImported.energy, 25000);
+});
+
+test('still publishes archived lifetime energy when no cloud plugs remain active', async () => {
+  const { api, updates } = mockApi();
+  const result = await updateCloudEnergyMeter(api, 'cloud-meter-uuid', {
+    devices: {
+      archived: {
+        source: 'tapo_cloud', active: false, cloudCumulativeEnergyWh: 875,
+        energyByMonth: { '2027-01': 900 }, timeZone: 'UTC'
+      }
+    }
+  }, null, Date.UTC(2027, 0, 15));
+
+  assert.equal(result.cumulativeEnergyWh, 875);
+  assert.equal(result.periodicEnergyWh, null);
+  assert.equal(updates[0][2].cumulativeEnergyImported.energy, 875000);
+  assert.equal(updates[0][2].periodicEnergyImported, null);
+});
+
 test('uses Unix epoch seconds required by the Matter.js epoch-s validator', async () => {
   const { api, updates } = mockApi();
   const result = await updateCloudEnergyMeter(api, 'cloud-meter-uuid', {
