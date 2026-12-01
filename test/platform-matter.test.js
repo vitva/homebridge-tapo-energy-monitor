@@ -370,6 +370,8 @@ test('publishes the same cloud energy reading to the ElectricalSensor test endpo
     })
   };
   const { platform } = makePlatform({}, matter);
+  const logs = [];
+  platform.log.info = message => logs.push(message);
   platform.cloudMatterMeterUuid = 'cloud-meter';
   platform.cloudMatterSensorTestUuid = 'cloud-sensor-test';
   const summary = {
@@ -394,4 +396,5 @@ test('publishes the same cloud energy reading to the ElectricalSensor test endpo
     energy: 123450,
     endTimestamp: result.timestamp
   });
+  assert.ok(logs.some(message => /MATTER SENSOR READBACK/.test(message)));
 });
