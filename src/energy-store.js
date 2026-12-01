@@ -49,7 +49,7 @@ class EnergyStore {
             device.cloudCumulativeEnergyWh = daily.reduce((sum, [, value]) => sum + value, 0);
             device.cloudEnergyCountedByDay = Object.fromEntries(daily);
           } else {
-            device.cloudEnergyCountedByDay = device.cloudEnergyCountedByDay || {};
+            device.cloudEnergyCountedByDay = device.cloudEnergyCountedByDay || { ...device.energyByDay };
           }
         }
       }
