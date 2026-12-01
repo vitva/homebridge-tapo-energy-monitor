@@ -2,6 +2,12 @@
 
 Homebridge 2 plugin for importing Tapo energy history through the TP-Link cloud. The Homebridge host does not need to share a local network with the plugs.
 
+## Beta 0.2.0-beta.28
+
+- Added a separate Matter `ElectricalSensor` comparison endpoint alongside the existing `ElectricalMeter`; both receive the same verified Tapo Cloud energy values under distinct stable UUIDs.
+- Added independent ElectricalSensor Matter state readback diagnostics so CI and runtime logs distinguish successful update dispatch from a confirmed endpoint state.
+- This is a presentation experiment, not a final device-type decision; compare both endpoints in Apple Home before removing either test path.
+
 ## Beta 0.2.0-beta.27
 
 - Fixed the plugin settings UI so Tapo credentials can be saved when Homebridge supplies a single scoped platform configuration without an explicit `platform` field.
@@ -86,4 +92,4 @@ npm test
 npm run lint
 ```
 
-CI runs tests and lint on Node.js 22, 24 and 26, checks Homebridge 2 loading, and installs the packed plugin in isolated Homebridge 2.5.0 runtimes.
+CI runs tests and lint on Node.js 22, 24 and 26, checks Homebridge 2 loading, and installs the packed plugin in isolated Homebridge 2.5.1 runtimes.
