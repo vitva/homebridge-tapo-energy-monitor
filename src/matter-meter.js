@@ -93,7 +93,7 @@ function createCloudEnergyMeterAccessory(api, displayName = 'Tapo Energy — О�
   };
 }
 
-function createCloudEnergySensorAccessory(api, displayName = 'Tapo Energy — Датчик (тест)') {
+function createCloudEnergySensorAccessory(api, displayName = 'Tapo Energy — Облако') {
   const matter = api && api.matter;
   if (!matter || !matter.deviceTypes || !matter.deviceTypes.ElectricalSensor || !matter.uuid) {
     return null;
@@ -105,20 +105,16 @@ function createCloudEnergySensorAccessory(api, displayName = 'Tapo Energy — Д
     displayName,
     deviceType: matter.deviceTypes.ElectricalSensor,
     manufacturer: 'Tapo Energy Monitor',
-    model: 'P110M cloud energy history (ElectricalSensor test)',
-    serialNumber: 'TAPO-ENERGY-CLOUD-SENSOR-TEST',
-    context: { meterId: CLOUD_SENSOR_TEST_ID, measurementSource: 'tapo_cloud', testBuild: true },
+    model: 'P110M cloud energy aggregate',
+    serialNumber: 'TAPO-ENERGY-CLOUD',
+    context: { meterId: CLOUD_SENSOR_TEST_ID, measurementSource: 'tapo_cloud' },
     // Homebridge 2.5.0 auto-detects these clusters and adds the required
     // PowerTopology(TreeTopology) behavior for the ElectricalSensor endpoint.
     clusters: {
       electricalPowerMeasurement: { activePower: null },
       electricalEnergyMeasurement: {
         cumulativeEnergyImported: { energy: 0, endTimestamp: timestamp },
-        periodicEnergyImported: {
-          energy: 0,
-          startTimestamp: Math.max(MIN_MATTER_EPOCH_SECONDS, timestamp - 1),
-          endTimestamp: timestamp
-        }
+        periodicEnergyImported: null
       }
     }
   };
@@ -194,17 +190,22 @@ async function updateCloudEnergyMeter(api, uuid, summary, _previousReading = nul
   const startTimestamp = getStartOfDayTimestamp(periodStartDateKey, timeZone);
 
   const energyCluster = matter.clusterNames?.ElectricalEnergyMeasurement || 'electricalEnergyMeasurement';
-  await matter.updateAccessoryState(uuid, energyCluster, {
+  const energyAttributes = {
     cumulativeEnergyImported: {
       energy: Math.round(cumulativeEnergyWh * 1000),
       endTimestamp: timestamp
-    },
-    periodicEnergyImported: periodicEnergyWh === null ? null : {
+    }
+  };
+  // Missing monthly history is not a measurement. Keep the last valid period
+  // (or the initial null) while publishing cumulative energy independently.
+  if (periodicEnergyWh !== null) {
+    energyAttributes.periodicEnergyImported = {
       energy: Math.round(periodicEnergyWh * 1000),
       startTimestamp,
       endTimestamp: timestamp
-    }
-  });
+    };
+  }
+  await matter.updateAccessoryState(uuid, energyCluster, energyAttributes);
 
   return { cumulativeEnergyWh, periodicEnergyWh, timestamp, dateKey, periodKey, timeZone };
 }
