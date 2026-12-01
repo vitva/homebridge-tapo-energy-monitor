@@ -309,10 +309,49 @@ class TapoEnergyMonitorPlatform {
     // ElectricalSensor endpoint. A failure here must not affect the meter.
     if (this.cloudMatterSensorTestUuid) {
       try {
-        await updateCloudEnergyMeter(this.api, this.cloudMatterSensorTestUuid, summary, null);
-        this.log.info('[MATTER SENSOR TEST] cloud energy update dispatched.');
+        const sensorMeter = await updateCloudEnergyMeter(this.api, this.cloudMatterSensorTestUuid, summary, null);
+        if (!sensorMeter) {
+          this.log.warn('[MATTER SENSOR READBACK] %s | cloud energy update returned no reading',
+            this.cloudMatterSensorTestUuid);
+        } else if (typeof this.api?.matter?.getAccessoryState === 'function') {
+          const matter = this.api.matter;
+          const energyCluster = matter.clusterNames?.ElectricalEnergyMeasurement || 'electricalEnergyMeasurement';
+          const expectedEnergyMWh = Math.round(sensorMeter.cumulativeEnergyWh * 1000);
+          const expectedPeriodicMWh = sensorMeter.periodicEnergyWh === null
+            ? null
+            : Math.round(sensorMeter.periodicEnergyWh * 1000);
+          const state = await waitForMatterClusterState(
+            matter,
+            this.cloudMatterSensorTestUuid,
+            energyCluster,
+            value => Number(value?.cumulativeEnergyImported?.energy) === expectedEnergyMWh &&
+              (expectedPeriodicMWh === null
+                ? value?.periodicEnergyImported == null
+                : Number(value?.periodicEnergyImported?.energy) === expectedPeriodicMWh)
+          );
+          if (state === undefined) {
+            this.log.warn('[MATTER SENSOR READBACK] %s | no readable energy cluster state after update dispatch',
+              this.cloudMatterSensorTestUuid);
+          } else {
+            const serialized = JSON.stringify(state, (_key, value) =>
+              typeof value === 'bigint' ? value.toString() : value);
+            const actualEnergyMWh = Number(state.cumulativeEnergyImported?.energy);
+            const actualPeriodicMWh = state.periodicEnergyImported == null
+              ? null
+              : Number(state.periodicEnergyImported.energy);
+            if (actualEnergyMWh !== expectedEnergyMWh || actualPeriodicMWh !== expectedPeriodicMWh) {
+              this.log.warn('[MATTER SENSOR READBACK] %s | state mismatch: expected %s/%s mWh, got %s/%s | %s',
+                this.cloudMatterSensorTestUuid, expectedEnergyMWh, expectedPeriodicMWh,
+                actualEnergyMWh, actualPeriodicMWh, serialized);
+            } else {
+              this.log.info('[MATTER SENSOR READBACK] %s | %s', this.cloudMatterSensorTestUuid, serialized);
+            }
+          }
+        } else {
+          this.log.warn('[MATTER SENSOR READBACK] getAccessoryState is unavailable in this Homebridge Matter API.');
+        }
       } catch (error) {
-        this.log.warn('[MATTER SENSOR TEST] cloud energy update failed: %s', error.message);
+        this.log.warn('[MATTER SENSOR TEST] cloud energy update/readback failed: %s', error.message);
       }
     }
 
