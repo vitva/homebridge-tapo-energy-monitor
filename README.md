@@ -2,6 +2,12 @@
 
 Homebridge 2 plugin for importing Tapo energy history through the TP-Link cloud. The Homebridge host does not need to share a local network with the plugs.
 
+## Beta 0.2.0-beta.30
+
+- Promoted the cloud aggregate to one Matter `ElectricalSensor` endpoint with a new stable identity; the previous beta `ElectricalMeter` endpoint is removed only after the replacement is registered.
+- Missing monthly data no longer writes `periodicEnergyImported: null` on each poll. Cumulative imported energy continues to update independently; periodic energy updates only when a verified monthly bucket exists.
+- Kept unknown live power unavailable and added regression coverage for the sensor migration and unavailable monthly buckets.
+
 ## Beta 0.2.0-beta.29
 
 - Verified the production Matter energy path on Homebridge 2.5.1 and added an independent Matter Controller test that commissions the bridge and reads cumulative and periodic energy from both test endpoints.
@@ -54,9 +60,7 @@ The cloud collector currently supports **P110M only**. S112 and S110E are not ye
 
 ## Matter test meter
 
-With Matter enabled and Homebridge 2.5.0 or later, cloud mode registers a separate test accessory named **Tapo Energy — Облако (тест)**. It publishes imported cloud energy through Matter `ElectricalMeter` and declares the required electrical power measurement cluster. Active power is unavailable (`null`) because verified live W samples are not available; the plugin does not fabricate a zero-watt reading.
-
-The experimental `ElectricalSensor` comparison endpoint is disabled by default. Set `enableMatterSensorTest: true` only when deliberately comparing both Matter device types in Apple Home; it registers an additional test accessory and should normally remain off.
+With Matter enabled and Homebridge 2.5.0 or later, cloud mode registers one aggregate accessory named **Tapo Energy — Облако** as Matter `ElectricalSensor`. This is a virtual aggregate of individual P110M plugs, not a physical circuit or whole-home meter. It publishes cumulative imported cloud energy and verified periodic monthly energy. Active power is unavailable (`null`) because verified live W samples are not available; the plugin does not fabricate a zero-watt reading. On upgrade, the previous beta `ElectricalMeter` endpoint is removed only after the replacement sensor endpoint registers and its energy cluster is readable.
 
 The Matter `cumulativeEnergyImported` value uses a persistent virtual counter seeded from retained verified daily records when tracking begins. Each verified daily date is counted once; later positive corrections add only the difference, while downward corrections and rolling-history expiry do not decrease the counter. This is a monotonic **since-tracking-start** value, not a verified lifetime/billing counter and not a reconstruction of the plug's lifetime consumption. Monthly aggregates are kept separate and are not added to this counter. `periodicEnergyImported` carries the authoritative current-month total, timestamped from local month start; it is not calculated as a difference between cloud polls. Treat this accessory as a beta presentation test, not as a billing meter. The simulation accessory remains separate and is not mixed with cloud values. When switching from simulation to cloud mode, the previous estimated meter is unregistered where Homebridge supports that operation.
 
@@ -81,7 +85,7 @@ All persistent history is written under the Homebridge storage directory returne
 ## Compatibility and limitations
 
 - Node.js 22, 24 and 26 are tested in CI.
-- Homebridge 2.5.0 or later is required for the Matter Electrical Meter device type.
+- Homebridge 2.5.0 or later is required for the Matter Electrical Sensor device type.
 - P110M cloud daily/monthly history is implemented; real-account results still require verification on the target Homebridge installation.
 - S112 and S110E cloud history are not implemented.
 - Verified live cloud power (W) is not currently available.

@@ -154,23 +154,25 @@ test('registers a separate real cloud energy meter for cloud mode', async () => 
   };
   await platform.registerCloudMatterMeter();
 
-  assert.equal(unregistered.length, 1);
-  assert.equal(unregistered[0][2][0].UUID, 'uuid:tapo-energy-estimated-total');
+  assert.equal(unregistered.length, 2);
+  assert.deepEqual(unregistered[0][2].map(item => item.UUID), ['uuid:tapo-energy-cloud-total']);
+  assert.deepEqual(unregistered[1][2].map(item => item.UUID), ['uuid:tapo-energy-estimated-total']);
   assert.equal(registered.length, 1);
   const accessory = registered[0][2][0];
-  assert.equal(accessory.UUID, 'uuid:tapo-energy-cloud-total');
-  assert.equal(accessory.displayName, 'Tapo Energy — Облако (тест)');
+  assert.equal(accessory.UUID, 'uuid:tapo-energy-cloud-sensor-test');
+  assert.equal(accessory.displayName, 'Tapo Energy — Облако');
+  assert.equal(accessory.deviceType, 'ElectricalSensorType');
   assert.equal(accessory.context.measurementSource, 'tapo_cloud');
   assert.deepEqual(accessory.clusters.electricalPowerMeasurement, { activePower: null });
   assert.ok(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported);
-  assert.ok(accessory.clusters.electricalEnergyMeasurement.periodicEnergyImported);
+  assert.equal(accessory.clusters.electricalEnergyMeasurement.periodicEnergyImported, null);
   assert.equal(platform.cloudMatterMeterUuid, accessory.UUID);
   assert.equal(platform.matterMeterUuid, null);
 });
 
 
 
-test('registers the ElectricalSensor comparison endpoint only when explicitly enabled', async () => {
+test('uses one ElectricalSensor endpoint as the production cloud aggregate', async () => {
   const registered = [];
   const matter = {
     uuid: { generate: value => 'uuid:' + value },
@@ -183,10 +185,10 @@ test('registers the ElectricalSensor comparison endpoint only when explicitly en
 
   await platform.registerCloudMatterMeter();
 
-  assert.equal(registered.length, 2);
-  assert.equal(registered[0][2][0].deviceType, 'ElectricalMeterType');
-  assert.equal(registered[1][2][0].deviceType, 'ElectricalSensorType');
-  assert.equal(platform.cloudMatterSensorTestUuid, 'uuid:tapo-energy-cloud-sensor-test');
+  assert.equal(registered.length, 1);
+  assert.equal(registered[0][2][0].deviceType, 'ElectricalSensorType');
+  assert.equal(platform.cloudMatterMeterUuid, 'uuid:tapo-energy-cloud-sensor-test');
+  assert.equal(platform.cloudMatterSensorTestUuid, null);
 });
 
 test('does not remove the estimated meter when Matter registration resolves but endpoint state is missing', async () => {
@@ -194,7 +196,7 @@ test('does not remove the estimated meter when Matter registration resolves but 
   const warnings = [];
   const matter = {
     uuid: { generate: value => 'uuid:' + value },
-    deviceTypes: { ElectricalMeter: 'ElectricalMeterType' },
+    deviceTypes: { ElectricalMeter: 'ElectricalMeterType', ElectricalSensor: 'ElectricalSensorType' },
     registerPlatformAccessories: async () => {},
     getAccessoryState: async () => undefined,
     unregisterPlatformAccessories: async (...args) => unregistered.push(args)
@@ -214,7 +216,7 @@ test('keeps the previous estimated meter when cloud Matter registration fails', 
   const unregistered = [];
   const matter = {
     uuid: { generate: value => 'uuid:' + value },
-    deviceTypes: { ElectricalMeter: 'ElectricalMeterType' },
+    deviceTypes: { ElectricalMeter: 'ElectricalMeterType', ElectricalSensor: 'ElectricalSensorType' },
     unregisterPlatformAccessories: async (...args) => unregistered.push(args),
     registerPlatformAccessories: async () => { throw new Error('Matter bridge temporarily unavailable'); }
   };
@@ -347,7 +349,7 @@ test('does not turn a fresh zero-valued Matter endpoint into a fake historical i
 test('keeps cloud operation available when Matter accessory construction throws', async () => {
   const matter = {
     uuid: { generate: () => { throw new Error('UUID service unavailable'); } },
-    deviceTypes: { ElectricalMeter: 'ElectricalMeterType' },
+    deviceTypes: { ElectricalMeter: 'ElectricalMeterType', ElectricalSensor: 'ElectricalSensorType' },
     registerPlatformAccessories: async () => { throw new Error('must not be reached'); }
   };
   const { platform, warnings } = makePlatform({}, matter);

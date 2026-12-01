@@ -96,7 +96,6 @@ test('publishes only real cloud imported Wh as Matter mWh and excludes estimates
   assert.deepEqual(updates, [
     ['cloud-meter-uuid', 'electricalEnergyMeasurement', {
       cumulativeEnergyImported: { energy: 730000, endTimestamp: 1800000000 },
-      periodicEnergyImported: null
     }]
   ]);
 });
@@ -137,7 +136,7 @@ test('still publishes archived lifetime energy when no cloud plugs remain active
   assert.equal(result.cumulativeEnergyWh, 875);
   assert.equal(result.periodicEnergyWh, null);
   assert.equal(updates[0][2].cumulativeEnergyImported.energy, 875000);
-  assert.equal(updates[0][2].periodicEnergyImported, null);
+  assert.equal(Object.hasOwn(updates[0][2], 'periodicEnergyImported'), false);
 });
 
 test('uses Unix epoch seconds required by the Matter.js epoch-s validator', async () => {
@@ -149,7 +148,7 @@ test('uses Unix epoch seconds required by the Matter.js epoch-s validator', asyn
   assert.equal(result.timestamp, 1800000000);
   assert.equal(updates[0][2].cumulativeEnergyImported.endTimestamp, 1800000000);
   assert.ok(updates[0][2].cumulativeEnergyImported.endTimestamp >= 946684800);
-  assert.equal(updates[0][2].periodicEnergyImported, null);
+  assert.equal(Object.hasOwn(updates[0][2], 'periodicEnergyImported'), false);
 });
 
 test('rejects Matter timestamps before the supported Unix epoch minimum', async () => {
@@ -214,7 +213,7 @@ test('does not publish a fabricated monthly value when any active cloud device h
   }, null, nowMs);
 
   assert.equal(result.periodicEnergyWh, null);
-  assert.equal(updates[0][2].periodicEnergyImported, null);
+  assert.equal(Object.hasOwn(updates[0][2], 'periodicEnergyImported'), false);
 });
 
 test('uses the device timezone when calculating the current-month period start', async () => {
@@ -240,7 +239,7 @@ test('does not derive periodic usage from cumulative corrections when monthly hi
   }, { cumulativeEnergyWh: 730, timestamp: 1800000000 }, 1_800_000_900_000);
 
   assert.equal(result.periodicEnergyWh, null);
-  assert.equal(updates[0][2].periodicEnergyImported, null);
+  assert.equal(Object.hasOwn(updates[0][2], 'periodicEnergyImported'), false);
 });
 
 
@@ -251,8 +250,8 @@ test('creates an isolated Matter ElectricalSensor comparison accessory for cloud
   assert.equal(accessory.UUID, 'uuid:tapo-energy-cloud-sensor-test');
   assert.equal(accessory.deviceType, 'ElectricalSensorType');
   assert.equal(accessory.context.measurementSource, 'tapo_cloud');
-  assert.equal(accessory.context.testBuild, true);
+  assert.equal(accessory.context.testBuild, undefined);
   assert.equal(accessory.clusters.electricalPowerMeasurement.activePower, null);
   assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 0);
-  assert.equal(accessory.clusters.electricalEnergyMeasurement.periodicEnergyImported.energy, 0);
+  assert.equal(accessory.clusters.electricalEnergyMeasurement.periodicEnergyImported, null);
 });
