@@ -7,7 +7,7 @@ const vm = require('node:vm');
 
 test('Homebridge UI inline JavaScript parses successfully', () => {
   const html = fs.readFileSync(require.resolve('../homebridge-ui/public/index.html'), 'utf8');
-  const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)];
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
   assert.ok(scripts.length > 0, 'expected at least one inline script');
   for (const [index, script] of scripts.entries()) {
     assert.doesNotThrow(() => new vm.Script(script[1], { filename: 'homebridge-ui/public/index.html#script-' + index }));
