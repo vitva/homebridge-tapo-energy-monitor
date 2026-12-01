@@ -170,6 +170,7 @@ jobs:
                         source: 'tapo_cloud',
                         active: true,
                         energyWh: 123.456,
+                        cloudCumulativeEnergyWh: 123.456,
                         timeZone: 'UTC',
                         energyByMonth: { [monthKey]: 123.456 }
                       }
