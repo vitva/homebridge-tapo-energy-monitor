@@ -165,11 +165,11 @@ test('does not publish a fabricated monthly value when any active cloud device h
   const result = await updateCloudEnergyMeter(api, 'cloud-meter-uuid', {
     devices: {
       cloudA: {
-        source: 'tapo_cloud', active: true, energyWh: 735.25, timeZone: 'UTC',
+        source: 'tapo_cloud', active: true, energyWh: 735.25, cloudCumulativeEnergyWh: 735.25, timeZone: 'UTC',
         energyByMonth: { '2027-01': 5.25 }
       },
       cloudB: {
-        source: 'tapo_cloud', active: true, energyWh: 100, timeZone: 'UTC',
+        source: 'tapo_cloud', active: true, energyWh: 100, cloudCumulativeEnergyWh: 100, timeZone: 'UTC',
         energyByMonth: {}
       }
     }
@@ -185,7 +185,7 @@ test('uses the device timezone when calculating the current-month period start',
   const result = await updateCloudEnergyMeter(api, 'cloud-meter-uuid', {
     devices: {
       cloudA: {
-        source: 'tapo_cloud', active: true, energyWh: 10, timeZone: 'Europe/Moscow',
+        source: 'tapo_cloud', active: true, energyWh: 10, cloudCumulativeEnergyWh: 10, timeZone: 'Europe/Moscow',
         energyByMonth: { '2027-01': 10 }
       }
     }
