@@ -78,8 +78,8 @@ test('publishes only real cloud imported Wh as Matter mWh and excludes estimates
   const { api, updates } = mockApi();
   const result = await updateCloudEnergyMeter(api, 'cloud-meter-uuid', {
     devices: {
-      cloudA: { source: 'tapo_cloud', energyWh: 604.574 },
-      cloudB: { source: 'tapo_cloud', energyWh: 125.426 },
+      cloudA: { source: 'tapo_cloud', energyWh: 9999, cloudCumulativeEnergyWh: 604.574 },
+      cloudB: { source: 'tapo_cloud', energyWh: 8888, cloudCumulativeEnergyWh: 125.426 },
       simulated: { source: 'simulation', energyWh: 99999 },
       malformed: { source: 'tapo_cloud', energyWh: NaN }
     }
@@ -102,10 +102,48 @@ test('publishes only real cloud imported Wh as Matter mWh and excludes estimates
 });
 
 
+test('keeps cumulative Matter energy when a cloud plug is archived but excludes it from current-month usage', async () => {
+  const { api, updates } = mockApi();
+  const result = await updateCloudEnergyMeter(api, 'cloud-meter-uuid', {
+    devices: {
+      active: {
+        source: 'tapo_cloud', active: true, cloudCumulativeEnergyWh: 125,
+        energyByMonth: { '2027-01': 25 }, timeZone: 'UTC'
+      },
+      archived: {
+        source: 'tapo_cloud', active: false, cloudCumulativeEnergyWh: 875,
+        energyByMonth: { '2027-01': 900 }, timeZone: 'UTC'
+      }
+    }
+  }, null, Date.UTC(2027, 0, 15));
+
+  assert.equal(result.cumulativeEnergyWh, 1000);
+  assert.equal(result.periodicEnergyWh, 25);
+  assert.equal(updates[0][2].cumulativeEnergyImported.energy, 1000000);
+  assert.equal(updates[0][2].periodicEnergyImported.energy, 25000);
+});
+
+test('still publishes archived lifetime energy when no cloud plugs remain active', async () => {
+  const { api, updates } = mockApi();
+  const result = await updateCloudEnergyMeter(api, 'cloud-meter-uuid', {
+    devices: {
+      archived: {
+        source: 'tapo_cloud', active: false, cloudCumulativeEnergyWh: 875,
+        energyByMonth: { '2027-01': 900 }, timeZone: 'UTC'
+      }
+    }
+  }, null, Date.UTC(2027, 0, 15));
+
+  assert.equal(result.cumulativeEnergyWh, 875);
+  assert.equal(result.periodicEnergyWh, null);
+  assert.equal(updates[0][2].cumulativeEnergyImported.energy, 875000);
+  assert.equal(updates[0][2].periodicEnergyImported, null);
+});
+
 test('uses Unix epoch seconds required by the Matter.js epoch-s validator', async () => {
   const { api, updates } = mockApi();
   const result = await updateCloudEnergyMeter(api, 'cloud-meter-uuid', {
-    devices: { cloudA: { source: 'tapo_cloud', energyWh: 1 } }
+    devices: { cloudA: { source: 'tapo_cloud', energyWh: 1, cloudCumulativeEnergyWh: 1 } }
   }, null, 1_800_000_000_000);
 
   assert.equal(result.timestamp, 1800000000);
@@ -131,11 +169,11 @@ test('publishes the verified current-month cloud bucket as periodic imported ene
   const result = await updateCloudEnergyMeter(api, 'cloud-meter-uuid', {
     devices: {
       cloudA: {
-        source: 'tapo_cloud', active: true, energyWh: 735.25, timeZone: 'UTC',
+        source: 'tapo_cloud', active: true, energyWh: 735.25, cloudCumulativeEnergyWh: 735.25, timeZone: 'UTC',
         energyByMonth: { '2027-01': 5.25 }
       },
       cloudB: {
-        source: 'tapo_cloud', active: true, energyWh: 100, timeZone: 'UTC',
+        source: 'tapo_cloud', active: true, energyWh: 100, cloudCumulativeEnergyWh: 100, timeZone: 'UTC',
         energyByMonth: { '2027-01': 2.75 }
       }
     }
@@ -165,11 +203,11 @@ test('does not publish a fabricated monthly value when any active cloud device h
   const result = await updateCloudEnergyMeter(api, 'cloud-meter-uuid', {
     devices: {
       cloudA: {
-        source: 'tapo_cloud', active: true, energyWh: 735.25, timeZone: 'UTC',
+        source: 'tapo_cloud', active: true, energyWh: 735.25, cloudCumulativeEnergyWh: 735.25, timeZone: 'UTC',
         energyByMonth: { '2027-01': 5.25 }
       },
       cloudB: {
-        source: 'tapo_cloud', active: true, energyWh: 100, timeZone: 'UTC',
+        source: 'tapo_cloud', active: true, energyWh: 100, cloudCumulativeEnergyWh: 100, timeZone: 'UTC',
         energyByMonth: {}
       }
     }
@@ -185,7 +223,7 @@ test('uses the device timezone when calculating the current-month period start',
   const result = await updateCloudEnergyMeter(api, 'cloud-meter-uuid', {
     devices: {
       cloudA: {
-        source: 'tapo_cloud', active: true, energyWh: 10, timeZone: 'Europe/Moscow',
+        source: 'tapo_cloud', active: true, energyWh: 10, cloudCumulativeEnergyWh: 10, timeZone: 'Europe/Moscow',
         energyByMonth: { '2027-01': 10 }
       }
     }

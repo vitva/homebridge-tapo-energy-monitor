@@ -14,13 +14,14 @@
       <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body"><div class="text-muted small" id="today-label">Today · combined</div><div class="fs-3 fw-semibold" id="today">—</div></div></div></div>
       <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body"><div class="text-muted small">This month · combined</div><div class="fs-3 fw-semibold" id="month">—</div></div></div></div>
       <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body"><div class="text-muted small">This year · combined</div><div class="fs-3 fw-semibold" id="year">—</div></div></div></div>
+      <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body"><div class="text-muted small">Cumulative cloud energy · all tracked P110M</div><div class="fs-3 fw-semibold" id="cumulative">—</div></div></div></div>
       <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body"><div class="text-muted small">Devices in history</div><div class="fs-3 fw-semibold" id="count">—</div></div></div></div>
     </div>
 
     <h5 class="mt-4">Devices</h5>
     <div class="table-responsive">
       <table class="table table-sm align-middle">
-        <thead><tr><th>Device</th><th>Model</th><th>Status</th><th class="text-end">Power</th><th class="text-end">History total</th><th class="text-end">This month</th><th class="text-end">Latest verified day</th></tr></thead>
+        <thead><tr><th>Device</th><th>Model</th><th>Status</th><th class="text-end">Power</th><th class="text-end">Cumulative energy</th><th class="text-end">This month</th><th class="text-end">Latest verified day</th></tr></thead>
         <tbody id="devices"></tbody>
       </table>
     </div>
@@ -105,6 +106,7 @@
       const devices = Object.values(data.devices || {});
       const activeDevices = devices.filter(device => device.active !== false);
       const cloudDevices = activeDevices.filter(device => device.source === 'tapo_cloud');
+      const allCloudDevices = devices.filter(device => device.source === 'tapo_cloud');
       const cloudHistory = cloudDevices.length > 0;
       const primaryCloudDevice = cloudDevices.find(device => device.latestDate);
       const todayKey = primaryCloudDevice ? primaryCloudDevice.latestDate : localDay();
@@ -143,6 +145,10 @@
       byId('month').textContent = Number.isFinite(monthWh) ? number(monthWh / 1000, 3) + ' kWh' : '—';
       byId('year').textContent = Number.isFinite(yearWh) ? number(yearWh / 1000, 3) + ' kWh' : '—';
       byId('count').textContent = activeDevices.length + ' active';
+      const cumulativeWh = allCloudDevices.length
+        ? allCloudDevices.reduce((sum, device) => sum + (Number.isFinite(device.cloudCumulativeEnergyWh) ? device.cloudCumulativeEnergyWh : 0), 0)
+        : activeDevices.reduce((sum, device) => sum + (Number.isFinite(device.energyWh) ? device.energyWh : 0), 0);
+      byId('cumulative').textContent = number(cumulativeWh / 1000, 3) + ' kWh';
 
       const body = byId('devices');
       body.replaceChildren();
@@ -153,7 +159,10 @@
         const model = document.createElement('td'); model.textContent = device.model || '—';
         const status = document.createElement('td'); status.textContent = device.active === false ? 'Archived · history retained' : 'Active';
         const power = document.createElement('td'); power.className = 'text-end'; power.textContent = device.active !== false && Number.isFinite(device.powerW) ? number(device.powerW, 1) + ' W' : '—';
-        const total = document.createElement('td'); total.className = 'text-end'; total.textContent = number(device.energyWh / 1000, 3) + ' kWh';
+        const total = document.createElement('td'); total.className = 'text-end';
+        const cumulativeDeviceWh = device.source === 'tapo_cloud'
+          ? device.cloudCumulativeEnergyWh : device.energyWh;
+        total.textContent = Number.isFinite(cumulativeDeviceWh) ? number(cumulativeDeviceWh / 1000, 3) + ' kWh' : '—';
         const month = document.createElement('td'); month.className = 'text-end';
         const deviceMonthWh = device.totals?.monthly?.[monthKey];
         month.textContent = Number.isFinite(deviceMonthWh) ? number(deviceMonthWh / 1000, 3) + ' kWh' : '—';

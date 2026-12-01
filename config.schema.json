@@ -24,6 +24,12 @@
         "default": true,
         "description": "Requires Matter enabled on this Homebridge bridge and Homebridge 2.5.0 or later. In cloud mode publishes a separate test Electrical Meter with real imported P110M energy (Wh converted to mWh). Current power is omitted because verified live W samples are not yet available. In simulation mode publishes the separate estimated meter."
       },
+      "enableMatterSensorTest": {
+        "title": "Experimental Matter Electrical Sensor comparison",
+        "type": "boolean",
+        "default": false,
+        "description": "Optional diagnostic endpoint for comparing ElectricalSensor with the normal Electrical Meter in Apple Home. Leave disabled for everyday use; enabling it adds a separate test accessory."
+      },
       "matterMeterName": {
         "title": "Matter meter name",
         "type": "string",

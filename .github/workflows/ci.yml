@@ -51,7 +51,7 @@ jobs:
           test -n "$PACKAGE"
           cd "$RUNNER_TEMP/homebridge"
           npm init -y >/dev/null
-          npm install --ignore-scripts "$PACKAGE" homebridge@2.5.0
+          npm install --ignore-scripts "$PACKAGE" homebridge@2.5.1
           mkdir -p "$RUNNER_TEMP/homebridge-data"
           cat > "$RUNNER_TEMP/homebridge-data/config.json" <<'JSON'
           {
@@ -125,7 +125,7 @@ jobs:
           grep -q "\[MATTER SIMULATION\]" "$RUNNER_TEMP/homebridge-matter-runtime.log"
 
           # Exercise the production cloud-meter registration/update/readback path
-          # against the real Homebridge 2.5.0 Matter API, including restart recovery.
+          # against the real Homebridge 2.5.1 Matter API, including restart recovery.
           mkdir -p "$RUNNER_TEMP/homebridge-matter-fixture/homebridge-tapo-energy-matter-ci"
           cat > "$RUNNER_TEMP/homebridge-matter-fixture/homebridge-tapo-energy-matter-ci/package.json" <<'JSON'
           {
@@ -145,10 +145,10 @@ jobs:
             api.registerPlatform('homebridge-tapo-energy-matter-ci', 'TapoMatterCloudFixture',
               class MatterCloudFixturePlatform extends TapoEnergyMonitorPlatform {
                 constructor(log, config, platformApi) {
-                  super(log, { ...config, enableMatterMeter: true }, platformApi);
+                  super(log, { ...config, enableMatterMeter: true, enableMatterSensorTest: true }, platformApi);
                   platformApi.on('didFinishLaunching', () => {
                     this.runMatterCloudFixture().then(() => {
-                      setTimeout(() => process.exit(0), 250);
+                      log.info('[MATTER CLOUD CI] ready for independent Matter controller test');
                     }).catch(error => {
                       log.error('[MATTER CLOUD CI] integration failed: %s', error.stack || error.message);
                       setTimeout(() => process.exit(1), 250);
@@ -170,6 +170,7 @@ jobs:
                         source: 'tapo_cloud',
                         active: true,
                         energyWh: 123.456,
+                        cloudCumulativeEnergyWh: 123.456,
                         timeZone: 'UTC',
                         energyByMonth: { [monthKey]: 123.456 }
                       }
@@ -222,20 +223,98 @@ jobs:
           }
           JSON
           export NODE_PATH="$RUNNER_TEMP/homebridge/node_modules"
-          set +e
-          timeout --kill-after=5s 25s ./node_modules/.bin/homebridge \
+          # Keep Homebridge online while an independent Matter controller commissions the bridge.
+          timeout --signal=TERM --kill-after=5s 120s ./node_modules/.bin/homebridge \
             -P "$RUNNER_TEMP/homebridge-matter-fixture" \
             -U "$RUNNER_TEMP/homebridge-matter-cloud-data" \
-            > "$RUNNER_TEMP/homebridge-matter-cloud-runtime.log" 2>&1
-          CLOUD_EXIT_CODE=$?
-          set -e
-          cat "$RUNNER_TEMP/homebridge-matter-cloud-runtime.log"
-          if [ "$CLOUD_EXIT_CODE" -ne 0 ] && [ "$CLOUD_EXIT_CODE" -ne 124 ] && [ "$CLOUD_EXIT_CODE" -ne 137 ]; then
-            echo "Cloud Matter Homebridge exited unexpectedly (code $CLOUD_EXIT_CODE)." >&2
+            > "$RUNNER_TEMP/homebridge-matter-cloud-runtime.log" 2>&1 &
+          HOME_BRIDGE_PID=$!
+          cleanup_matter_runtime() {
+            kill -TERM "$HOME_BRIDGE_PID" 2>/dev/null || true
+            wait "$HOME_BRIDGE_PID" 2>/dev/null || true
+          }
+          trap cleanup_matter_runtime EXIT
+
+          for attempt in $(seq 1 60); do
+            if grep -q "\[MATTER CLOUD CI\] ready for independent Matter controller test" "$RUNNER_TEMP/homebridge-matter-cloud-runtime.log"; then
+              break
+            fi
+            if ! kill -0 "$HOME_BRIDGE_PID" 2>/dev/null; then
+              cat "$RUNNER_TEMP/homebridge-matter-cloud-runtime.log"
+              echo "Cloud Matter Homebridge exited before controller test." >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          grep -q "\[MATTER CLOUD CI\] endpoint and energy readback verified: cumulative 123456 mWh; periodic 123456 mWh" "$RUNNER_TEMP/homebridge-matter-cloud-runtime.log"
+          grep -q "\[MATTER SENSOR CI\] ElectricalSensor energy readback verified: cumulative 123456 mWh; periodic 123456 mWh" "$RUNNER_TEMP/homebridge-matter-cloud-runtime.log"
+          PAIRING_CODE="$(sed -n 's/.*Manual Pairing Code: \([0-9-]*\).*/\1/p' "$RUNNER_TEMP/homebridge-matter-cloud-runtime.log" | head -n 1)"
+          if [ -z "$PAIRING_CODE" ]; then
+            cat "$RUNNER_TEMP/homebridge-matter-cloud-runtime.log"
+            echo "Could not extract Matter manual pairing code from Homebridge." >&2
             exit 1
           fi
-          grep -q "\\[MATTER CLOUD CI\\] endpoint and energy readback verified: cumulative 123456 mWh; periodic 123456 mWh" "$RUNNER_TEMP/homebridge-matter-cloud-runtime.log"
-          grep -q "\\[MATTER SENSOR CI\\] ElectricalSensor energy readback verified: cumulative 123456 mWh; periodic 123456 mWh" "$RUNNER_TEMP/homebridge-matter-cloud-runtime.log"
+
+          cd "$RUNNER_TEMP/homebridge"
+          export MATTER_PAIRING_CODE="$PAIRING_CODE"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { ServerNode, ControllerBehavior } from '@matter/main';
+          import { ManualPairingCodeCodec } from '@matter/main/types';
+          import { FabricAuthority } from '@matter/protocol';
+          import { ElectricalEnergyMeasurementClient } from '@matter/main/behaviors/electrical-energy-measurement';
+
+          const decoded = ManualPairingCodeCodec.decode(process.env.MATTER_PAIRING_CODE);
+          const controller = await ServerNode.create(
+            ServerNode.RootEndpointWithoutGroupcast.with(ControllerBehavior),
+            {
+              id: 'tapo-energy-controller-ci',
+              commissioning: { enabled: false },
+              controller: { adminFabricLabel: 'Tapo Energy CI Controller' },
+              network: { autoStartCommissionedPeers: false },
+            },
+          );
+
+          try {
+            const fabricAuthority = await controller.env.load(FabricAuthority);
+            await fabricAuthority.defaultFabric({ adminFabricLabel: 'Tapo Energy CI Controller' });
+            await controller.start();
+
+            // Use the known local Matter UDP address; CI does not depend on mDNS multicast.
+            const peer = await controller.peers.forDescriptor({
+              addresses: [{ ip: '127.0.0.1', port: 5543, type: 'udp' }],
+            });
+            await peer.commission({ passcode: decoded.passcode });
+            await peer.start();
+            if (!peer.lifecycle.isSeeded) await peer.lifecycle.seeded;
+
+            const deadline = Date.now() + 15000;
+            let readings = [];
+            while (Date.now() < deadline) {
+              readings = [];
+              for (const endpoint of [...peer.endpoints]) {
+                try {
+                  const state = endpoint.stateOf(ElectricalEnergyMeasurementClient);
+                  const cumulative = Number(state?.cumulativeEnergyImported?.energy);
+                  const periodic = Number(state?.periodicEnergyImported?.energy);
+                  if (cumulative === 123456 && periodic === 123456) {
+                    readings.push({ endpoint: endpoint.number, cumulative, periodic });
+                  }
+                } catch {
+                  // This endpoint does not expose ElectricalEnergyMeasurement.
+                }
+              }
+              if (readings.length >= 2) break;
+              await new Promise(resolve => setTimeout(resolve, 250));
+            }
+
+            assert.ok(readings.length >= 2, 'Independent controller did not read both Matter energy endpoints.');
+            console.log('[MATTER CONTROLLER CI] independent controller read 123456 mWh cumulative and periodic energy from both endpoints.');
+            console.log(JSON.stringify(readings));
+          } finally {
+            await controller.close();
+          }
+          NODE
           if grep -q "violates device type requirements" "$RUNNER_TEMP/homebridge-matter-cloud-runtime.log"; then
             echo "Cloud Matter endpoint violates device type requirements." >&2
             exit 1

@@ -39,6 +39,19 @@ class EnergyStore {
         device.energyByDay = device.energyByDay || {};
         device.energyByMonth = device.energyByMonth || {};
         device.energyWh = Number.isFinite(device.energyWh) ? device.energyWh : 0;
+        if (device.source === 'tapo_cloud') {
+          // Migrate beta27/beta28 history without treating monthly aggregates as
+          // a lifetime counter. Start tracking from the verified daily records
+          // already retained on disk.
+          if (!Number.isFinite(device.cloudCumulativeEnergyWh)) {
+            const daily = Object.entries(device.energyByDay)
+              .filter(([date, value]) => /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(value) && value >= 0);
+            device.cloudCumulativeEnergyWh = daily.reduce((sum, [, value]) => sum + value, 0);
+            device.cloudEnergyCountedByDay = Object.fromEntries(daily);
+          } else {
+            device.cloudEnergyCountedByDay = device.cloudEnergyCountedByDay || { ...device.energyByDay };
+          }
+        }
       }
     } catch (error) {
       this.log.error('Could not read energy history: %s', error.message);
@@ -109,6 +122,26 @@ class EnergyStore {
       }
     }
     if (!accepted && !invalidFromDate) return;
+    const cloudEnergyCountedByDay = { ...(previous.cloudEnergyCountedByDay || {}) };
+    let cloudCumulativeEnergyWh = Number.isFinite(previous.cloudCumulativeEnergyWh)
+      ? previous.cloudCumulativeEnergyWh
+      : Object.entries(previous.energyByDay || {}).reduce((sum, [date, value]) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(value) && value >= 0 ? sum + value : sum, 0);
+    // Daily history is a rolling window, not a lifetime total. Count each
+    // verified date once; only positive corrections can advance the virtual
+    // counter, so cloud corrections/retention never make Matter energy go back.
+    for (const record of records) {
+      if (!record || typeof record.date !== 'string' || !Object.hasOwn(energyByDay, record.date)) continue;
+      const value = energyByDay[record.date];
+      const counted = cloudEnergyCountedByDay[record.date];
+      if (!Number.isFinite(counted)) {
+        cloudEnergyCountedByDay[record.date] = value;
+        cloudCumulativeEnergyWh += value;
+      } else if (value > counted) {
+        cloudEnergyCountedByDay[record.date] = value;
+        cloudCumulativeEnergyWh += value - counted;
+      }
+    }
     const energyByMonth = { ...(previous.energyByMonth || {}) };
     // The daily endpoint covers the current quarter. Its latest day lets us
     // invalidate only that month's cached aggregate until a fresh monthly
@@ -127,7 +160,9 @@ class EnergyStore {
       timeZone: typeof metadata.timeZone === 'string' ? metadata.timeZone : (previous.timeZone || 'UTC'),
       latestDate: typeof metadata.latestDate === 'string' ? metadata.latestDate : (previous.latestDate || null),
       energyByDay,
-      energyByMonth
+      energyByMonth,
+      cloudCumulativeEnergyWh,
+      cloudEnergyCountedByDay
     };
     this.rebuildCloudTotals();
     this.save();
@@ -154,7 +189,12 @@ class EnergyStore {
       model: typeof metadata.model === 'string' ? metadata.model : (previous.model || ''),
       source: 'tapo_cloud',
       timeZone: typeof metadata.timeZone === 'string' ? metadata.timeZone : (previous.timeZone || 'UTC'),
-      energyByMonth
+      energyByMonth,
+      cloudCumulativeEnergyWh: Number.isFinite(previous.cloudCumulativeEnergyWh)
+        ? previous.cloudCumulativeEnergyWh
+        : Object.entries(previous.energyByDay || {}).reduce((sum, [date, value]) =>
+          /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(value) && value >= 0 ? sum + value : sum, 0),
+      cloudEnergyCountedByDay: previous.cloudEnergyCountedByDay || { ...(previous.energyByDay || {}) }
     };
     this.rebuildCloudTotals();
     this.save();

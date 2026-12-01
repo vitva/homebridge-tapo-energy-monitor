@@ -2,6 +2,14 @@
 
 Homebridge 2 plugin for importing Tapo energy history through the TP-Link cloud. The Homebridge host does not need to share a local network with the plugs.
 
+## Beta 0.2.0-beta.28
+
+- Added a separate Matter `ElectricalSensor` comparison endpoint alongside the existing `ElectricalMeter`; both receive the same verified Tapo Cloud energy values under distinct stable UUIDs.
+- Added independent ElectricalSensor Matter state readback diagnostics so CI and runtime logs distinguish successful update dispatch from a confirmed endpoint state.
+- Replaced the rolling monthly-history sum previously used for Matter cumulative energy with a persistent cloud counter. Existing installations seed it from retained verified daily records; each date is counted once, positive corrections advance it, and history expiry or downward corrections never roll it back.
+- Monthly aggregates remain authoritative for monthly/yearly reporting and the Matter periodic value; they are not added to the cumulative counter.
+- This is a presentation experiment, not a final device-type decision; compare both endpoints in Apple Home before removing either test path.
+
 ## Beta 0.2.0-beta.27
 
 - Fixed the plugin settings UI so Tapo credentials can be saved when Homebridge supplies a single scoped platform configuration without an explicit `platform` field.
@@ -48,7 +56,9 @@ The cloud collector currently supports **P110M only**. S112 and S110E are not ye
 
 With Matter enabled and Homebridge 2.5.0 or later, cloud mode registers a separate test accessory named **Tapo Energy — Облако (тест)**. It publishes imported cloud energy through Matter `ElectricalMeter` and declares the required electrical power measurement cluster. Active power is unavailable (`null`) because verified live W samples are not available; the plugin does not fabricate a zero-watt reading.
 
-The Matter `cumulativeEnergyImported` value is the sum of the cloud monthly history currently imported and retained by the plugin. `periodicEnergyImported` carries the authoritative current-month total, timestamped from local month start; it is not calculated as a difference between cloud polls. It is **not a verified lifetime/billing counter**. On a fresh installation, the available cloud series initially covers the current calendar year. Treat this accessory as a beta presentation test, not as a billing meter. The simulation accessory remains separate and is not mixed with cloud values. When switching from simulation to cloud mode, the previous estimated meter is unregistered where Homebridge supports that operation.
+The experimental `ElectricalSensor` comparison endpoint is disabled by default. Set `enableMatterSensorTest: true` only when deliberately comparing both Matter device types in Apple Home; it registers an additional test accessory and should normally remain off.
+
+The Matter `cumulativeEnergyImported` value uses a persistent virtual counter seeded from retained verified daily records when tracking begins. Each verified daily date is counted once; later positive corrections add only the difference, while downward corrections and rolling-history expiry do not decrease the counter. This is a monotonic **since-tracking-start** value, not a verified lifetime/billing counter and not a reconstruction of the plug's lifetime consumption. Monthly aggregates are kept separate and are not added to this counter. `periodicEnergyImported` carries the authoritative current-month total, timestamped from local month start; it is not calculated as a difference between cloud polls. Treat this accessory as a beta presentation test, not as a billing meter. The simulation accessory remains separate and is not mixed with cloud values. When switching from simulation to cloud mode, the previous estimated meter is unregistered where Homebridge supports that operation.
 
 The Matter meter is published through the Homebridge Matter bridge (a separate pairing from the HomeKit/HAP bridge); it is not a HomeKit accessory card in the Homebridge HAP accessory list. Apple Home may not display every Matter Electrical Meter attribute or expose it in the Energy view. Its actual presentation must be checked on the target iOS/Home hub version; the plugin dashboard remains the source for daily, monthly and yearly history.
 
@@ -86,4 +96,4 @@ npm test
 npm run lint
 ```
 
-CI runs tests and lint on Node.js 22, 24 and 26, checks Homebridge 2 loading, and installs the packed plugin in isolated Homebridge 2.5.0 runtimes.
+CI runs tests and lint on Node.js 22, 24 and 26, checks Homebridge 2 loading, and installs the packed plugin in isolated Homebridge 2.5.1 runtimes.

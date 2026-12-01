@@ -163,9 +163,15 @@ async function updateCloudEnergyMeter(api, uuid, summary, _previousReading = nul
   if (!matter || !uuid || typeof matter.updateAccessoryState !== 'function') return null;
 
   const devices = Object.values((summary && summary.devices) || {});
-  const cloudDevices = devices.filter(device => device && device.source === 'tapo_cloud' &&
-    device.active !== false && Number.isFinite(device.energyWh) && device.energyWh >= 0);
-  const cumulativeEnergyWh = cloudDevices.reduce((total, device) => total + device.energyWh, 0);
+  // Lifetime cumulative energy must not fall when a plug is removed from the
+  // live Tapo account. Retain every cloud device's persistent counter, including
+  // archived devices; only current-month periodic usage is limited to active plugs.
+  const cloudDevices = devices.filter(device => device && device.source === 'tapo_cloud');
+  const cumulativeDevices = cloudDevices.filter(device =>
+    Number.isFinite(device.cloudCumulativeEnergyWh) && device.cloudCumulativeEnergyWh >= 0);
+  const activeCloudDevices = cloudDevices.filter(device => device.active !== false);
+  const cumulativeEnergyWh = cumulativeDevices.reduce(
+    (total, device) => total + device.cloudCumulativeEnergyWh, 0);
 
   const timestamp = Math.floor(nowMs / 1000);
   if (timestamp < MIN_MATTER_EPOCH_SECONDS) {
@@ -175,14 +181,15 @@ async function updateCloudEnergyMeter(api, uuid, summary, _previousReading = nul
   // Publish the authoritative current-month cloud total as periodic imported
   // energy. Daily history can be stale or incomplete, while the monthly endpoint
   // remains the authoritative source for the current month.
-  const timeZone = cloudDevices.find(device => typeof device.timeZone === 'string')?.timeZone || 'UTC';
+  const timeZone = (activeCloudDevices.find(device => typeof device.timeZone === 'string') ||
+    cloudDevices.find(device => typeof device.timeZone === 'string'))?.timeZone || 'UTC';
   const dateKey = getDateKeyInTimeZone(nowMs, timeZone);
   const periodKey = dateKey.slice(0, 7);
   const periodStartDateKey = periodKey + '-01';
-  const hasCompleteMonthlyReading = cloudDevices.length > 0 &&
-    cloudDevices.every(device => Number.isFinite(device.energyByMonth?.[periodKey]) && device.energyByMonth[periodKey] >= 0);
+  const hasCompleteMonthlyReading = activeCloudDevices.length > 0 &&
+    activeCloudDevices.every(device => Number.isFinite(device.energyByMonth?.[periodKey]) && device.energyByMonth[periodKey] >= 0);
   const periodicEnergyWh = hasCompleteMonthlyReading
-    ? cloudDevices.reduce((total, device) => total + device.energyByMonth[periodKey], 0)
+    ? activeCloudDevices.reduce((total, device) => total + device.energyByMonth[periodKey], 0)
     : null;
   const startTimestamp = getStartOfDayTimestamp(periodStartDateKey, timeZone);
 

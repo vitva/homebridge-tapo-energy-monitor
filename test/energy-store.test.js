@@ -244,3 +244,71 @@ test('removes previously imported zero tail buckets when monthly totals prove th
     assert.equal(Object.hasOwn(summary.devices['cloud-p110m'].totals.daily, '2026-11-03'), false);
   });
 });
+
+
+test('maintains a persistent monotonic cloud counter across repeated polls, corrections and monthly refreshes', () => {
+  withStore((store, directory) => {
+    store.recordDailyEnergy('cloud-p110m', [
+      { date: '2026-11-25', value: 1200 },
+      { date: '2026-11-26', value: 2300 }
+    ]);
+    let device = store.getSummary().devices['cloud-p110m'];
+    assert.equal(device.cloudCumulativeEnergyWh, 3500);
+
+    // Re-importing the rolling daily window must not count it twice.
+    store.recordDailyEnergy('cloud-p110m', [
+      { date: '2026-11-25', value: 1200 },
+      { date: '2026-11-26', value: 2300 }
+    ]);
+    assert.equal(store.getSummary().devices['cloud-p110m'].cloudCumulativeEnergyWh, 3500);
+
+    // A positive correction advances the monotonic counter by the delta.
+    store.recordDailyEnergy('cloud-p110m', [
+      { date: '2026-11-26', value: 2500 }
+    ]);
+    assert.equal(store.getSummary().devices['cloud-p110m'].cloudCumulativeEnergyWh, 3700);
+
+    // A downward correction updates history, but never rolls Matter energy back.
+    store.recordDailyEnergy('cloud-p110m', [
+      { date: '2026-11-26', value: 2000 }
+    ]);
+    assert.equal(store.getSummary().devices['cloud-p110m'].cloudCumulativeEnergyWh, 3700);
+
+    // Monthly aggregates remain reporting data and do not alter the counter.
+    store.recordMonthlyEnergy('cloud-p110m', [
+      { month: '2026-11', value: 9000 }
+    ]);
+    assert.equal(store.getSummary().devices['cloud-p110m'].energyWh, 9000);
+    assert.equal(store.getSummary().devices['cloud-p110m'].cloudCumulativeEnergyWh, 3700);
+
+    const reloaded = new EnergyStore(directory, { warn() {}, error() {} });
+    assert.equal(reloaded.getSummary().devices['cloud-p110m'].cloudCumulativeEnergyWh, 3700);
+  });
+});
+
+test('migrates existing cloud history from verified daily records, not monthly totals', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'tapo-energy-history.json'), JSON.stringify({
+      version: 2,
+      devices: {
+        cloud: {
+          source: 'tapo_cloud',
+          energyWh: 99999,
+          energyByDay: { '2026-11-01': 100, '2026-11-02': 250 },
+          energyByMonth: { '2026-11': 99999 }
+        }
+      },
+      totals: { daily: {}, monthly: {}, yearly: {} }
+    }));
+    const store = new EnergyStore(directory, { warn() {}, error() {} });
+    const device = store.getSummary().devices.cloud;
+    assert.equal(device.cloudCumulativeEnergyWh, 350);
+    assert.deepEqual(device.cloudEnergyCountedByDay, {
+      '2026-11-01': 100,
+      '2026-11-02': 250
+    });
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

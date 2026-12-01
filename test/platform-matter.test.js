@@ -142,7 +142,7 @@ test('registers a separate real cloud energy meter for cloud mode', async () => 
   const unregistered = [];
   const matter = {
     uuid: { generate: value => 'uuid:' + value },
-    deviceTypes: { ElectricalMeter: 'ElectricalMeterType' },
+    deviceTypes: { ElectricalMeter: 'ElectricalMeterType', ElectricalSensor: 'ElectricalSensorType' },
     clusterNames: { ElectricalEnergyMeasurement: 'electricalEnergyMeasurement' },
     getAccessoryState: async () => ({ cumulativeEnergyImported: { energy: 0, endTimestamp: 1800000000 } }),
     unregisterPlatformAccessories: async (...args) => unregistered.push(args),
@@ -168,6 +168,26 @@ test('registers a separate real cloud energy meter for cloud mode', async () => 
   assert.equal(platform.matterMeterUuid, null);
 });
 
+
+
+test('registers the ElectricalSensor comparison endpoint only when explicitly enabled', async () => {
+  const registered = [];
+  const matter = {
+    uuid: { generate: value => 'uuid:' + value },
+    deviceTypes: { ElectricalMeter: 'ElectricalMeterType', ElectricalSensor: 'ElectricalSensorType' },
+    clusterNames: { ElectricalEnergyMeasurement: 'electricalEnergyMeasurement' },
+    getAccessoryState: async () => ({ cumulativeEnergyImported: { energy: 0, endTimestamp: 1800000000 } }),
+    registerPlatformAccessories: async (...args) => registered.push(args)
+  };
+  const { platform } = makePlatform({ enableMatterSensorTest: true }, matter);
+
+  await platform.registerCloudMatterMeter();
+
+  assert.equal(registered.length, 2);
+  assert.equal(registered[0][2][0].deviceType, 'ElectricalMeterType');
+  assert.equal(registered[1][2][0].deviceType, 'ElectricalSensorType');
+  assert.equal(platform.cloudMatterSensorTestUuid, 'uuid:tapo-energy-cloud-sensor-test');
+});
 
 test('does not remove the estimated meter when Matter registration resolves but endpoint state is missing', async () => {
   const unregistered = [];
@@ -228,7 +248,7 @@ test('keeps a successful Matter update successful when readback independently fa
   platform.cloudMatterMeterUuid = 'cloud-meter-uuid';
 
   const result = await platform.publishCloudMatterReading({
-    devices: { cloudA: { source: 'tapo_cloud', energyWh: 125.5 } }
+    devices: { cloudA: { source: 'tapo_cloud', energyWh: 9999, cloudCumulativeEnergyWh: 125.5 } }
   });
 
   assert.equal(result.cumulativeEnergyWh, 125.5);
@@ -258,7 +278,7 @@ test('waits for the asynchronous Homebridge Matter state update before verifying
   platform.cloudMatterMeterUuid = 'cloud-meter-uuid';
 
   const result = await platform.publishCloudMatterReading({
-    devices: { cloudA: { source: 'tapo_cloud', energyWh: 123.456 } }
+    devices: { cloudA: { source: 'tapo_cloud', energyWh: 9999, cloudCumulativeEnergyWh: 123.456 } }
   });
 
   assert.equal(result.cumulativeEnergyWh, 123.456);
@@ -370,6 +390,8 @@ test('publishes the same cloud energy reading to the ElectricalSensor test endpo
     })
   };
   const { platform } = makePlatform({}, matter);
+  const logs = [];
+  platform.log.info = message => logs.push(message);
   platform.cloudMatterMeterUuid = 'cloud-meter';
   platform.cloudMatterSensorTestUuid = 'cloud-sensor-test';
   const summary = {
@@ -377,9 +399,10 @@ test('publishes the same cloud energy reading to the ElectricalSensor test endpo
       cloudA: {
         source: 'tapo_cloud',
         active: true,
-        energyWh: 123.45,
+        energyWh: 9999,
+        cloudCumulativeEnergyWh: 123.45,
         timeZone: 'UTC',
-        energyByMonth: { '2027-01': 45.67 }
+        energyByMonth: { [new Date().toISOString().slice(0, 7)]: 45.67 }
       }
     }
   };
@@ -394,4 +417,5 @@ test('publishes the same cloud energy reading to the ElectricalSensor test endpo
     energy: 123450,
     endTimestamp: result.timestamp
   });
+  assert.ok(logs.some(message => /MATTER SENSOR READBACK/.test(message)));
 });
