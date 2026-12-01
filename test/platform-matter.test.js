@@ -228,7 +228,7 @@ test('keeps a successful Matter update successful when readback independently fa
   platform.cloudMatterMeterUuid = 'cloud-meter-uuid';
 
   const result = await platform.publishCloudMatterReading({
-    devices: { cloudA: { source: 'tapo_cloud', energyWh: 125.5 } }
+    devices: { cloudA: { source: 'tapo_cloud', energyWh: 9999, cloudCumulativeEnergyWh: 125.5 } }
   });
 
   assert.equal(result.cumulativeEnergyWh, 125.5);
@@ -258,7 +258,7 @@ test('waits for the asynchronous Homebridge Matter state update before verifying
   platform.cloudMatterMeterUuid = 'cloud-meter-uuid';
 
   const result = await platform.publishCloudMatterReading({
-    devices: { cloudA: { source: 'tapo_cloud', energyWh: 123.456 } }
+    devices: { cloudA: { source: 'tapo_cloud', energyWh: 9999, cloudCumulativeEnergyWh: 123.456 } }
   });
 
   assert.equal(result.cumulativeEnergyWh, 123.456);
@@ -379,7 +379,8 @@ test('publishes the same cloud energy reading to the ElectricalSensor test endpo
       cloudA: {
         source: 'tapo_cloud',
         active: true,
-        energyWh: 123.45,
+        energyWh: 9999,
+        cloudCumulativeEnergyWh: 123.45,
         timeZone: 'UTC',
         energyByMonth: { [new Date().toISOString().slice(0, 7)]: 45.67 }
       }
