@@ -19,4 +19,6 @@ test('Homebridge UI displays the persistent cloud cumulative counter', () => {
   assert.match(html, /id="cumulative"/);
   assert.match(html, /device\.cloudCumulativeEnergyWh/);
   assert.match(html, /Cumulative cloud energy/);
+  assert.match(html, /const allCloudDevices = devices\.filter/);
+  assert.match(html, /const cumulativeWh = allCloudDevices\.length/);
 });
