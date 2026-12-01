@@ -200,7 +200,10 @@ class TapoEnergyMonitorPlatform {
         throw new Error('Homebridge accepted the registration request but the Matter energy endpoint/cluster is not available.');
       }
       this.log.info('[MATTER CLOUD REGISTERED] %s | %s', accessory.UUID, accessory.displayName);
-      await this.registerCloudMatterSensorTest();
+      // Keep the comparison endpoint opt-in so normal installations never get a duplicate meter/sensor.
+      if (this.config.enableMatterSensorTest === true) {
+        await this.registerCloudMatterSensorTest();
+      }
 
       // Do not remove the old simulation meter until the cloud endpoint is safely registered.
       if (typeof matter.unregisterPlatformAccessories === 'function') {
