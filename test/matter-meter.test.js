@@ -96,7 +96,6 @@ test('publishes only real cloud imported Wh as Matter mWh and excludes estimates
   assert.deepEqual(updates, [
     ['cloud-meter-uuid', 'electricalEnergyMeasurement', {
       cumulativeEnergyImported: { energy: 730000, endTimestamp: 1800000000 },
-      periodicEnergyImported: null
     }]
   ]);
 });
@@ -137,7 +136,7 @@ test('still publishes archived lifetime energy when no cloud plugs remain active
   assert.equal(result.cumulativeEnergyWh, 875);
   assert.equal(result.periodicEnergyWh, null);
   assert.equal(updates[0][2].cumulativeEnergyImported.energy, 875000);
-  assert.equal(updates[0][2].periodicEnergyImported, null);
+  assert.equal(Object.hasOwn(updates[0][2], 'periodicEnergyImported'), false);
 });
 
 test('uses Unix epoch seconds required by the Matter.js epoch-s validator', async () => {
@@ -251,8 +250,8 @@ test('creates an isolated Matter ElectricalSensor comparison accessory for cloud
   assert.equal(accessory.UUID, 'uuid:tapo-energy-cloud-sensor-test');
   assert.equal(accessory.deviceType, 'ElectricalSensorType');
   assert.equal(accessory.context.measurementSource, 'tapo_cloud');
-  assert.equal(accessory.context.testBuild, true);
+  assert.equal(accessory.context.testBuild, undefined);
   assert.equal(accessory.clusters.electricalPowerMeasurement.activePower, null);
   assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 0);
-  assert.equal(accessory.clusters.electricalEnergyMeasurement.periodicEnergyImported.energy, 0);
+  assert.equal(accessory.clusters.electricalEnergyMeasurement.periodicEnergyImported, null);
 });
